@@ -58,7 +58,7 @@ function toIndex(terms) {
     if (!ids.has(term.title)) { ids.set(term.title, articles.length); articles.push([term.title, 0]); }
     t.push([term.phrase, ids.get(term.title), term.flags]);
   }
-  return { articles, terms: t };
+  return { articles, terms: t, blocked: toIndex.blocked || [] };
 }
 
 function main() {
@@ -66,6 +66,7 @@ function main() {
   const titles = JSON.parse(fs.readFileSync(a.titles, 'utf8'));
   const curated = a.curated ? parseCurated(fs.readFileSync(a.curated, 'utf8')) : [];
   const stop = a.stoplist ? parseStoplist(fs.readFileSync(a.stoplist, 'utf8')) : new Set();
+  toIndex.blocked = [...(stop.forms || [])];
 
   console.log(`ערכים: ${titles.articles.length}, הפניות: ${Object.keys(titles.redirects || {}).length}`);
   const built = buildTerms(titles, { curated, minArticleBytes: a.minArticleBytes });
@@ -80,7 +81,10 @@ function main() {
   }
   console.log(`שורות ש"ס: ${lines.length}`);
 
-  let terms = built.terms.filter((t) => t.source === 'curated' || !stop.has(t.phrase));
+  // גם צורת השלד (בלי ו/י פנימיות) של מילת עצירה חסומה: אחרת "דבור" היה מקושר ל"דברי" דרך השלד.
+  const stopSkel = new Set([...stop].filter((p) => !p.includes(' ')).map(M.skeleton));
+  let terms = built.terms.filter((t) => t.source === 'curated' ||
+    (!stop.has(t.phrase) && (t.phrase.includes(' ') || !stopSkel.has(M.skeleton(t.phrase)))));
   // שני סבבים: הסרת מונח שכיח יכולה לשנות התאמות של אחרים.
   for (let round = 1; round <= 2; round++) {
     const index = toIndex(terms);
@@ -134,6 +138,7 @@ function main() {
       generated: new Date().toISOString(),
       articles: selectedTitles.map((t) => ({ t, hits: articleHits[t] })),
       terms: terms.map((t) => [t.phrase, t.title, t.flags, t.hits, t.source]),
+      blocked: toIndex.blocked,
     })
   );
 }

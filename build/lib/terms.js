@@ -206,6 +206,24 @@ function buildTerms(titles, opts) {
     }
   }
 
+  // כתיב חסר: לכל מונח של מילה אחת מוסיפים את צורותיו בלי ו/י פנימיות ("אחיתופל"→"אחיתפל"),
+  // אלא אם הצורה עצמה היא כבר כותרת/הפניה/פירושונים (אז היא מילה אחרת). צורה שמתאימה
+  // לשני ערכים שונים נזרקת. הצורות עוברות אחר כך את סינוני השכיחות ורשימת העצירה.
+  if (opts.spelling !== false) {
+    const have = new Set(terms.map((t) => t.phrase));
+    const variants = new Map();
+    for (const t of terms) {
+      if (t.phrase.includes(' ') || (t.flags & M.FLAG_ABBR)) continue;
+      for (const v of M.spellingVariants(t.phrase)) {
+        if (have.has(v) || cands.has(v)) continue;
+        const prev = variants.get(v);
+        if (prev === undefined) variants.set(v, { phrase: v, title: t.title, flags: t.flags & M.FLAG_EXACT, source: 'spelling' });
+        else if (prev && prev.title !== t.title) variants.set(v, null);
+      }
+    }
+    for (const v of variants.values()) if (v) terms.push(v);
+  }
+
   return { terms, skipped, curatedMisses, resolve };
 }
 
@@ -225,9 +243,16 @@ function parseCurated(text) {
 /** רשימת עצירה: מילה בכל שורה (# להערות). */
 function parseStoplist(text) {
   const set = new Set();
+  set.forms = new Set();
   for (const raw of String(text).split(/\r?\n/)) {
     const line = raw.replace(/#.*$/, '').trim();
     if (!line) continue;
+    if (line.startsWith('=')) {
+      // =צורה: צורה בטקסט שלא תקושר כמילה בודדת לשום ערך (נשמרת בחבילה).
+      const f = M.normalizeWord(line.slice(1).trim());
+      if (f) set.forms.add(f);
+      continue;
+    }
     const p = M.normalizePhrase(line);
     if (p) set.add(p);
   }

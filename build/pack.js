@@ -119,6 +119,7 @@ function pack(opts) {
     license: opts.license,
     articles: articles.map((t, id) => [t, shardOf[id]]),
     terms,
+    blocked: selected.blocked || [],
   };
   const indexJs = `MichlolData.index("${b64gz(index)}");\n`;
   fs.writeFileSync(path.join(outDir, 'index.js'), indexJs);

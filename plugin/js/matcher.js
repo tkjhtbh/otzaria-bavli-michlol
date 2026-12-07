@@ -166,8 +166,29 @@
     ['ות', ['ה', 'ת', ''], 2],
     // סמיכות
     ['ת', ['ה'], 2],
+    // סמיכות רבים ("כהני"); צורות שגויות ("מילי", "הכרתי") נחסמות ב-stoplist (=צורה).
     ['י', [''], 3],
   ];
+
+  /**
+   * צורות כתיב חסר של מילה: בלי ו פנימיות, בלי י פנימיות, ובלי הכפלות (וו/יי).
+   * "אחיתופל"→"אחיתפל", "תפילה"→"תפלה", "מצווה"→"מצוה".
+   */
+  function spellingVariants(key) {
+    const out = [];
+    if (key.length < 4) return out;
+    const head = key[0];
+    const tail = key[key.length - 1];
+    const mid = key.slice(1, -1);
+    for (const v of [
+      head + mid.replace(/ו/g, '') + tail,
+      head + mid.replace(/י/g, '') + tail,
+      head + mid.replace(/וו/g, 'ו').replace(/יי/g, 'י') + tail,
+    ]) {
+      if (v.length >= 3 && v !== key && !out.includes(v)) out.push(v);
+    }
+    return out;
+  }
 
   /** צורות-בסיס אפשריות למילה לפי כללי הסיומות. */
   function suffixVariants(key) {
@@ -175,6 +196,7 @@
     if (key.length < 4) return out;
     for (const [suf, reps, minBase] of SUFFIX_RULES) {
       if (!key.endsWith(suf)) continue;
+      if (suf === 'ת' && key.endsWith('ות')) continue; // "שעות" אינה סמיכות של "שעוה"
       const base = key.slice(0, key.length - suf.length);
       if (base.length < minBase) continue;
       for (const r of reps) {
@@ -226,10 +248,12 @@
    * phrase — בצורה קנונית (normalizePhrase), מילים מופרדות ברווח.
    */
   function Matcher(index, options) {
-    this.options = Object.assign({ minSingleLength: 3, useSkeleton: true }, options || {});
+    this.options = Object.assign({ minSingleLength: 3, useSkeleton: true, skeletonSingle: false }, options || {});
     this.articles = index.articles || [];
     this.byFirst = new Map();
     this.skel = new Map(); // שלד של מונח חד-מילתי → id, או -1 אם דו-משמעי
+    // צורות שלא יקושרו כמילה בודדת ("מילי" אינה "מיל"), עם או בלי תחילית.
+    this.blocked = new Set(index.blocked || []);
     this.termCount = 0;
     const terms = index.terms || [];
     for (let t = 0; t < terms.length; t++) {
@@ -278,6 +302,7 @@
       const tok = tokens[i];
       let best = null;
       const forms = candidateForms(tok.key);
+      const blockedTok = this.blocked.size > 0 && forms.some((f) => !f.suffixed && this.blocked.has(f.key));
       for (let fi = 0; fi < forms.length; fi++) {
         const form = forms[fi];
         const list = this.byFirst.get(form.key);
@@ -291,6 +316,7 @@
           if (isAbbr !== tok.abbr) continue;
           if ((e.f & FLAG_EXACT) && form.suffixed) continue;
           if (L === 1) {
+            if (blockedTok) continue;
             const minLen = e.f & FLAG_EXACT || isAbbr ? 2 : minSingle;
             if (form.key.length < minLen) continue;
           }
@@ -305,8 +331,10 @@
           break; // הרשימה ממוינת מהארוך לקצר
         }
       }
-      // כתיב מלא/חסר: רק למילה בודדת, רק כשהשלד חד-משמעי.
-      if (!best && this.options.useSkeleton && !tok.abbr) {
+      // כתיב מלא/חסר דרך השלד למילה בודדת — כבוי כברירת מחדל: בטקסט אמיתי הוא יוצר
+      // התאמות שגויות רבות ("קשיא"→"קישוא", "הלילה"→"הילולה"). במקומו, הבנייה מוסיפה
+      // צורות כתיב חסר מפורשות לכל מונח (spellingVariants), והן עוברות את סינוני הבנייה.
+      if (!best && this.options.skeletonSingle && !tok.abbr && !blockedTok) {
         for (let fi = 0; fi < forms.length; fi++) {
           const form = forms[fi];
           if (form.key.length < 3) continue;
@@ -352,6 +380,7 @@
     skeleton,
     tokenize,
     suffixVariants,
+    spellingVariants,
     candidateForms,
     PREFIXES,
     FLAG_ABBR,

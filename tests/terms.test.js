@@ -66,8 +66,9 @@ test('ראשי תיבות מסומנים', () => {
 });
 
 test('רשימת עצירה', () => {
-  const s = T.parseStoplist('אמר # פועל\n\nבית\n');
+  const s = T.parseStoplist('אמר # פועל\n\nבית\n=מִילֵי\n');
   assert.ok(s.has('אמר') && s.has('בית') && s.size === 2);
+  assert.ok(s.forms.has('מילי'));
 });
 
 test('ערך לא רלוונטי (בלי מילות מפתח תורניות) אינו מקושר למילה בודדת', () => {
@@ -95,4 +96,12 @@ test('הפניה ממילה בודדת רק כשהיא צורה של שם הער
   });
   const m = termMap(r);
   assert.ok(!('חול' in m) && !('באת' in m) && !('תקנת' in m));
+});
+
+test('צורות כתיב חסר נוספות כמונחים', () => {
+  const r = T.buildTerms({ articles: [art('אחיתופל'), art('תפילה'), art('תפלה (אחר)')], redirects: {} });
+  const m = termMap(r);
+  assert.strictEqual(m['אחיתפל'], 'אחיתופל');
+  assert.strictEqual(r.terms.find((x) => x.phrase === 'אחיתפל').source, 'spelling');
+  assert.ok(!('תפלה' in m), 'צורה שהיא כבר כותרת אחרת');
 });

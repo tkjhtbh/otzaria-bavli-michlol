@@ -119,12 +119,13 @@ test('מונח ידני (exact) אינו מקבל סיומות', () => {
   assert.deepStrictEqual(links(m, 'וַחֲצוֹת'), [['וַחֲצוֹת', 'חצות הלילה']]);
 });
 
-test('כתיב מלא/חסר דרך שלד חד-משמעי', () => {
-  const m = makeMatcher(BASE);
+test('כתיב מלא/חסר דרך שלד חד-משמעי (רק כשמופעל במפורש)', () => {
+  assert.deepStrictEqual(links(makeMatcher(BASE), 'הַכּוֹהֵן'), []);
+  const m = makeMatcher(BASE, { skeletonSingle: true });
   assert.deepStrictEqual(links(m, 'הַכּוֹהֵן'), [['הַכּוֹהֵן', 'כהן']]);
   assert.deepStrictEqual(links(m, 'מִצְווֹת'), [['מִצְווֹת', 'מצווה']]);
   // שלד דו-משמעי לא מקושר
-  const m2 = makeMatcher([['שיר', 'שיר'], ['שר', 'שר (תפקיד)']]);
+  const m2 = makeMatcher([['שיר', 'שיר'], ['שר', 'שר (תפקיד)']], { skeletonSingle: true });
   assert.deepStrictEqual(links(m2, 'שִׁירוֹ'), []);
 });
 
@@ -153,4 +154,19 @@ test('קידומות מותרות', () => {
   }
   assert.ok(!M.PREFIXES.includes('הו'));
   assert.ok(!M.PREFIXES.includes('בו'));
+});
+
+test('צורות כתיב חסר', () => {
+  assert.ok(M.spellingVariants('אחיתופל').includes('אחיתפל'));
+  assert.ok(M.spellingVariants('תפילה').includes('תפלה'));
+  assert.ok(M.spellingVariants('מצווה').includes('מצוה'));
+  assert.deepStrictEqual(M.spellingVariants('כהנ'), []);
+});
+
+test('צורות חסומות אינן מקושרות כמילה בודדת', () => {
+  const articles = [['מיל (הלכה)', 0]];
+  const m = new M.Matcher({ articles, terms: [['מיל', 0, 0]], blocked: ['מילי'] });
+  assert.strictEqual(m.findInText('הני מילי').length, 0);
+  assert.strictEqual(m.findInText('ומילי').length, 0);
+  assert.strictEqual(m.findInText('ארבעה מילין').length, 1);
 });
