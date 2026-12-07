@@ -138,6 +138,13 @@ def zim_links_from_kiwix():
     return out
 
 
+def local_name(url):
+    """שם הקובץ מתוך הקישור (נשמר ב-build-info כמקור), או download.bin."""
+    import urllib.parse
+    name = os.path.basename(urllib.parse.urlparse(url).path)
+    return name if re.fullmatch(r"[\w.\-]+", name or "") else "download.bin"
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--work", default="work")
@@ -154,14 +161,14 @@ def main():
     if a.zim_path:
         emit({"mode": "zim", "path": a.zim_path})
     if a.zim_url:
-        emit({"mode": "zim", "path": extract_zim(download(a.zim_url, os.path.join(a.work, "download.bin")), a.work)})
+        emit({"mode": "zim", "path": extract_zim(download(a.zim_url, os.path.join(a.work, local_name(a.zim_url))), a.work)})
 
     api = find_api()
     if a.prefer == "zim":
         candidates = (zim_links_from_site(api) if api else []) + zim_links_from_kiwix()
         for url in candidates:
             try:
-                path = extract_zim(download(url, os.path.join(a.work, "download.bin")), a.work)
+                path = extract_zim(download(url, os.path.join(a.work, local_name(url))), a.work)
                 emit({"mode": "zim", "path": path, "url": url})
             except Exception as ex:  # noqa: BLE001
                 log(f"  נכשל: {url}: {ex}")
