@@ -99,9 +99,14 @@ test('הפניה ממילה בודדת רק כשהיא צורה של שם הער
 });
 
 test('צורות כתיב חסר נוספות כמונחים', () => {
-  const r = T.buildTerms({ articles: [art('אחיתופל'), art('תפילה'), art('תפלה (אחר)')], redirects: {} });
+  const r = T.buildTerms({ articles: [art('אחיתופל'), art('תפילה'), art('תפלה (אחר)')], redirects: {} }, { spelling: true });
   const m = termMap(r);
   assert.strictEqual(m['אחיתפל'], 'אחיתופל');
   assert.strictEqual(r.terms.find((x) => x.phrase === 'אחיתפל').source, 'spelling');
   assert.ok(!('תפלה' in m), 'צורה שהיא כבר כותרת אחרת');
+});
+
+test('צורות כתיב חסר כבויות כברירת מחדל', () => {
+  const r = T.buildTerms({ articles: [art('אחיתופל')], redirects: {} });
+  assert.ok(!('אחיתפל' in termMap(r)));
 });
