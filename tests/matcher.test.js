@@ -170,3 +170,10 @@ test('צורות חסומות אינן מקושרות כמילה בודדת', ()
   assert.strictEqual(m.findInText('ומילי').length, 0);
   assert.strictEqual(m.findInText('ארבעה מילין').length, 1);
 });
+
+test('שם חכם מתאים רק בדיוק', () => {
+  const m = makeMatcher([['רבי אליעזר', 'רבי אליעזר בן הורקנוס'], ['רבי יונה', 'רבי יונה'], ['רבי מאיר', 'רבי מאיר']]);
+  assert.deepStrictEqual(links(m, 'רַבִּי אֶלְעָזָר'), []);
+  assert.deepStrictEqual(links(m, 'רַבִּי יוֹנָתָן'), []);
+  assert.deepStrictEqual(links(m, 'דְּרַבִּי מֵאִיר'), [['דְּרַבִּי מֵאִיר', 'רבי מאיר']]);
+});

@@ -240,6 +240,8 @@
       .flatMap((w) => [w, 'ו' + w, 'ד' + w, 'ל' + w, 'כ' + w, 'מ' + w, 'וד' + w])
   );
 
+  const NAME_TITLES = new Set(['רב', 'רבי', 'רבן', 'מר', 'רבה', 'אבא', 'בר', 'בן'].map(normalizeWord));
+
   const FLAG_ABBR = 1; // המונח הוא ראשי תיבות (מתאים רק למילה עם גרשיים)
   const FLAG_EXACT = 2; // מונח ידני: בלי הטיות סיומת (תחיליות מותרות)
 
@@ -261,6 +263,9 @@
       const words = String(phrase).split(' ').filter(Boolean);
       if (!words.length) continue;
       const entry = { w: words, id, f: flags | 0, t };
+      // שם חכם ("רבי אלעזר", "רב הונא"): המילים חייבות להתאים בדיוק — אחרת "רבי אלעזר"
+      // נתפס כ"רבי אליעזר" (שלד זהה) ו"רבי יונתן" כ"רבי יונה" (סיומת).
+      if (words.length > 1 && NAME_TITLES.has(words[0])) entry.name = true;
       let list = this.byFirst.get(words[0]);
       if (!list) this.byFirst.set(words[0], (list = []));
       list.push(entry);
@@ -280,6 +285,7 @@
   /** האם המילה token מתאימה למילה w של צירוף (לא המילה הראשונה). */
   Matcher.prototype._wordMatches = function (token, w, isLast, entry) {
     if (token.key === w) return true;
+    if (entry.name) return false;
     if (this.options.useSkeleton && w.length >= 3 && skeleton(token.key) === skeleton(w)) return true;
     if (isLast && !(entry.f & FLAG_EXACT)) {
       const vs = suffixVariants(token.key);
